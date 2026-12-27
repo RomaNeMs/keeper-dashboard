@@ -28,7 +28,11 @@ function fmtUSD(n) {
   const s = Math.round(Math.abs(n)).toLocaleString('en-US');
   return (n < 0 ? '−' : '') + '$' + s;
 }
-function fmtCcy(n, ccy) { return ccy === 'USD' ? fmtUSD(n) : fmtILS(n); }
+function fmtCcy(n, ccy) {
+  if (ccy === 'ILS') return fmtILS(n);
+  const sym = { USD: '$', GBP: '£', EUR: '€' }[ccy] || ccy + ' ';
+  return (n < 0 ? '−' : '') + sym + Math.round(Math.abs(n)).toLocaleString('en-US');
+}
 
 // ───── Lock screen ─────
 function FinanceLock({ onUnlock }) {
@@ -117,7 +121,7 @@ function Finance() {
     if (window.IS_SYNC) syncFromSheet();
   }, []);
 
-  const FIN = finData;
+  const FIN = React.useMemo(() => resolveFinance(finData, rate), [finData, rate]);
   const hasData = FIN.cash.length > 0 || FIN.investments.length > 0;
 
   const cashTotalILS     = FIN.cash.reduce((a, x) => a + toILS(x.amount, x.currency, rate), 0);
@@ -185,6 +189,12 @@ function Finance() {
         </div>
       )}
 
+      {FIN.problems && FIN.problems.length > 0 && (
+        <div className="fin-problems">
+          Not counted, couldn't read from the sheet: {FIN.problems.join(', ')}
+        </div>
+      )}
+
       {hasData && (
         <>
         {/* Hero */}
@@ -242,6 +252,9 @@ function Finance() {
                     <div className="fin-row-pct">{pct.toFixed(1)}%</div>
                     <div style={{ textAlign: 'right' }}>
                       <div className="fin-row-amt" data-hide={hide}>{fmtILS(it.amount)}</div>
+                      {it.foreign && (
+                        <div className="fin-row-usd" data-hide={hide}>{fmtCcy(it.foreign.amount, it.foreign.currency)}</div>
+                      )}
                       {usdAmt != null && (
                         <div className="fin-row-usd" data-hide={hide}>
                           {fmtUSD(usdAmt)}{it.convertToUSD ? <span style={{opacity:0.6}}> ÷{rate.toFixed(2)}</span> : ''}

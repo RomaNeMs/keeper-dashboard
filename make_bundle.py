@@ -32,6 +32,7 @@ JSX_FILES = [
     'notes.jsx',
     'quotes.jsx',
     'trips.jsx',
+    'finance_scan.jsx',
     'finance.jsx',
     'app.jsx',
 ]
