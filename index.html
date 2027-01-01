@@ -1233,6 +1233,16 @@ body {
   .sav-amt-in input { width: 58px; font-size: 16px; }
 }
 
+.sav-row.edit { padding: 8px 0; }
+.sav-two { display: flex; gap: 10px; }
+.sav-two label { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.sav-two .sav-amt-in { font-size: 14px; }
+.sav-two label:first-child input { width: 34px; }
+@media (max-width: 680px) {
+  .sav-row.vacation { grid-template-columns: 38px 1fr 60px; }
+  .sav-row.vacation .sav-two { grid-column: 2 / -1; grid-row: 2; }
+}
+
 
 /* ── Passcode gate (covers the app until the API URL is unlocked) ── */
 #gate {
@@ -1300,7 +1310,7 @@ const __GATE_LS = 'studio.exec.url';
 // fetch the live page uncached; if its build id differs from ours, reload
 // via a unique URL (bypasses every cache). One attempt per build id per
 // session, so a stale CDN can never cause a reload loop.
-const __BUILD = 'c75b7fa4de';
+const __BUILD = '40669d5765';
 (function () {
   if (window.top !== window.self) return;
   async function check() {
@@ -5266,6 +5276,27 @@ function savSbcFromSheet(fin) {
   return { amount: savNum(m[1]), currency: 'USD', date: new Date(year, Number(m[3]) - 1, Number(m[2])) };
 }
 
+// ───── Vacation payout at the end of an Israeli job ─────
+// Day value = monthly gross / 21.67 (5-day week). Exempt from National
+// Insurance and health tax, so only income tax applies. Taxed here as if paid
+// on top of one normal month, which is the cautious case: a yearly tax return
+// may give part of it back. Monthly brackets, frozen through 2027; the last
+// one includes the 3% surtax.
+const SAV_IL_TAX = [[7010, .10], [10060, .14], [19000, .20], [25100, .31], [46690, .35], [60130, .47], [Infinity, .50]];
+function savIncomeTax(income) {
+  let tax = 0, from = 0;
+  for (const [to, rate] of SAV_IL_TAX) {
+    if (income > from) tax += (Math.min(income, to) - from) * rate;
+    from = to;
+  }
+  return tax;
+}
+function savVacation(days, gross) {
+  if (!(days > 0) || !(gross > 0)) return null;
+  const before = Math.floor(days) * gross / 21.67;
+  return { before, after: before - (savIncomeTax(gross + before) - savIncomeTax(gross)) };
+}
+
 // ───── Small inputs ─────
 // Commits on blur/Enter so that typing doesn't push a save per keystroke.
 function SavAmount({ value, currency, placeholder, label, onCommit }) {
@@ -5274,7 +5305,7 @@ function SavAmount({ value, currency, placeholder, label, onCommit }) {
   React.useEffect(() => { setDraft(show); }, [show]);
   return (
     <span className="sav-amt-in">
-      <span>{SAV_SYM[currency]}</span>
+      {SAV_SYM[currency] && <span>{SAV_SYM[currency]}</span>}
       <input
         inputMode="decimal"
         aria-label={label}
@@ -5338,18 +5369,19 @@ function SavingsPanel({ fin, hide }) {
 
   const sheetSbc = savSbcFromSheet(fin);
   const sbcAmount = sav.sbc && sav.sbc.amount != null ? sav.sbc.amount : sheetSbc && sheetSbc.amount;
-  const vacAmount = sav.vacation && sav.vacation.amount != null ? sav.vacation.amount : null;
+  const vacIn = sav.vacation || {};
+  const vac = savVacation(vacIn.days, vacIn.gross);
   const sbcPast = sheetSbc && sheetSbc.date < new Date();
   const expected = [
     {
-      id: 'vacation', label: 'Vacation days payout', currency: 'ILS', amount: vacAmount,
-      note: vacAmount == null ? 'Enter the amount after tax' : 'After tax',
+      id: 'vacation', label: 'Vacation days payout', currency: 'ILS', amount: vac && vac.after,
+      note: !vac ? 'Enter your days and monthly gross' : `${savFmt(vac.before, 'ILS')} before tax, about ${savFmt(vac.after, 'ILS')} after`,
     },
     {
       id: 'sbc', label: 'SBC, second payment', currency: 'USD', amount: sbcAmount,
       note: !sheetSbc ? 'Not found in the sheet, enter it here'
         : sbcPast ? 'Date has passed. Switch off once it is in a balance above'
-        : 'Expected ' + sheetSbc.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+        : 'After tax, expected ' + sheetSbc.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
     },
   ].map(x => ({ ...x, on: !(sav[x.id] && sav[x.id].on === false), gbp: x.amount == null ? null : toGBP(x.amount, x.currency) }));
 
@@ -5411,12 +5443,19 @@ function SavingsPanel({ fin, hide }) {
       <h3 className="sav-h">Expected</h3>
       <div className="sav-rows">
         {expected.map(x => (
-          <div key={x.id} className={`sav-row edit ${x.on ? '' : 'off'}`}>
+          <div key={x.id} className={`sav-row edit ${x.id} ${x.on ? '' : 'off'}`}>
             <SavToggle on={x.on} label={`Count ${x.label}`} onChange={on => patchItem(x.id, { on })} />
             <div className="sav-name">{x.label}<small>{x.note}</small></div>
-            <div data-hide={hide}>
-              <SavAmount value={x.amount} currency={x.currency} placeholder="Amount" label={x.label} onCommit={amount => patchItem(x.id, { amount })} />
-            </div>
+            {x.id === 'vacation' ? (
+              <div className="sav-two" data-hide={hide}>
+                <label>Days<SavAmount value={vacIn.days == null ? null : vacIn.days} placeholder="0" label="Vacation days" onCommit={days => patchItem('vacation', { days })} /></label>
+                <label>Monthly gross<SavAmount value={vacIn.gross == null ? null : vacIn.gross} currency="ILS" label="Monthly gross" onCommit={gross => patchItem('vacation', { gross })} /></label>
+              </div>
+            ) : (
+              <div data-hide={hide}>
+                <SavAmount value={x.amount} currency={x.currency} placeholder="Amount" label={x.label} onCommit={amount => patchItem(x.id, { amount })} />
+              </div>
+            )}
             <div className="sav-gbp" data-hide={hide}>{x.gbp == null ? '' : '+' + savFmt(x.gbp)}</div>
           </div>
         ))}
