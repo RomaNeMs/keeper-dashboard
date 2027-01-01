@@ -1233,3 +1233,10 @@ button.sav-top:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .sav.closed .sav-chev { top: 50%; transform: translateY(-50%); }
 @media (max-width: 680px) { button.sav-top { flex-direction: column; } }
 .sav.closed button.sav-top::after { content: ''; position: absolute; inset: -18px; }
+.sav { scroll-margin-top: 14px; }
+.sav-ils { display: block; margin-top: 7px; font-size: 15px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sav-gbp small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.sav-h small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.sav-rows .sav-row { padding: 6px 0; }
+/* Phones reserve 120px above scroll targets for the keyboard; not wanted here */
+@media (max-width: 680px) { .sav { scroll-margin-top: calc(-106px + env(safe-area-inset-top, 0px)); } }

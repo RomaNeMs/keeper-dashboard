@@ -87,6 +87,7 @@ function Finance() {
     } catch { return EMPTY_FIN; }
   });
   const [syncStatus, setSyncStatus] = React.useState('idle');
+  const [savingsJump, setSavingsJump] = React.useState(0); // each tap opens the savings panel and scrolls to it
 
   function commitRate() {
     const v = parseFloat(draftRate);
@@ -152,7 +153,7 @@ function Finance() {
           <h2>Finance</h2>
           <div className="sub">Family snapshot · last updated {FIN.updated}</div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <div className="fx-pill" title="USD → ILS conversion rate">
             <span className="fx-label">$→₪</span>
             {editingRate ? (
@@ -174,6 +175,9 @@ function Finance() {
           <button className="btn" onClick={() => setHide(h => !h)}>
             {hide ? '○ Show' : '● Hide'}
           </button>
+          {hasData && (
+            <button className="btn" title="Go to savings in pounds" onClick={() => setSavingsJump(n => n + 1)}>£ Savings</button>
+          )}
           <button className="btn dark" onClick={syncFromSheet} disabled={syncStatus === 'loading'}>
             {syncStatus === 'loading' ? '↻ Syncing…' : syncStatus === 'error' ? '⚠ Error' : '↻ Sync'}
           </button>
@@ -336,7 +340,7 @@ function Finance() {
           </FinSection>
         )}
 
-        <SavingsPanel fin={FIN} hide={hide} />
+        <SavingsPanel fin={FIN} hide={hide} jump={savingsJump} />
         </>
       )}
     </div>

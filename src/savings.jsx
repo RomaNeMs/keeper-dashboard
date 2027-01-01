@@ -126,13 +126,21 @@ function SavToggle({ on, label, onChange }) {
 }
 
 // ───── Panel ─────
-function SavingsPanel({ fin, hide }) {
+function SavingsPanel({ fin, hide, jump }) {
   const [state, setState] = useStore();
   const undo = useUndo();
   const [rates, setRates] = React.useState(savCachedRates);
   const [rateError, setRateError] = React.useState(false);
   const [trial, setTrial] = React.useState(0);
   const [open, setOpen] = React.useState(false); // starts minimized on every visit
+  const box = React.useRef(null);
+  const jumped = React.useRef(jump || 0);
+  React.useEffect(() => { if (jump) setOpen(true); }, [jump]);
+  React.useEffect(() => {
+    if (jumped.current === jump || !open || !box.current) return;
+    jumped.current = jump;
+    box.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [jump, open]);
 
   const refreshRates = React.useCallback(() => {
     savFetchRates().then(r => { if (r) setRates(r); setRateError(!r); });
@@ -152,7 +160,7 @@ function SavingsPanel({ fin, hide }) {
 
   if (!rates) {
     return (
-      <section className="sav card">
+      <section ref={box} className="sav card">
         <div className="fin-section-title">Savings in pounds</div>
         <p className="sav-note">{rateError ? "Couldn't load exchange rates, so there is no total to show." : 'Loading exchange rates…'}</p>
         {rateError && <button className="btn" onClick={refreshRates}>Try again</button>}
@@ -161,6 +169,7 @@ function SavingsPanel({ fin, hide }) {
   }
 
   const toGBP = (n, ccy) => ccy === 'GBP' ? n : n / rates[ccy];
+  const ils = gbp => savFmt(gbp * rates.ILS, 'ILS');
   const accounts = savAccounts(fin).map(a => ({
     ...a, gbp: a.amount == null || !(a.currency === 'GBP' || rates[a.currency]) ? null : toGBP(a.amount, a.currency),
   }));
@@ -205,16 +214,18 @@ function SavingsPanel({ fin, hide }) {
   }
 
   return (
-    <section className={`sav card ${open ? '' : 'closed'}`}>
+    <section ref={box} className={`sav card ${open ? '' : 'closed'}`}>
       <button type="button" className="sav-top" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <span>
           <span className="block-label">Savings today</span>
           <span className="sav-big" data-hide={hide}>{savFmt(today)}</span>
+          <span className="sav-ils" data-hide={hide}>{ils(today)}</span>
         </span>
         {open && (
           <span className="sav-left">
             <span className="block-label">{incoming > 0 ? 'With expected money, after plans' : 'After plans'}</span>
             <span className={`sav-mid ${left < 0 ? 'neg' : ''}`} data-hide={hide}>{savFmt(left)}</span>
+            <span className="sav-ils" data-hide={hide}>{ils(left)}</span>
           </span>
         )}
         <span className="sav-chev" aria-hidden="true">{open ? '▲' : '▼'}</span>
@@ -238,8 +249,8 @@ function SavingsPanel({ fin, hide }) {
           <div key={a.id} className="sav-row">
             <span className="sav-dot" style={{ background: a.color }} />
             <div className="sav-name">{a.label}</div>
-            <div className="sav-native" data-hide={hide}>{a.amount != null && a.currency !== 'GBP' ? savFmt(a.amount, a.currency) : ''}</div>
-            <div className="sav-gbp" data-hide={hide}>{a.gbp == null ? 'Missing' : savFmt(a.gbp)}</div>
+            <div className="sav-native" data-hide={hide}>{a.amount != null && a.currency === 'USD' ? savFmt(a.amount, a.currency) : ''}</div>
+            <div className="sav-gbp" data-hide={hide}>{a.gbp == null ? 'Missing' : <>{savFmt(a.gbp)}<small>{ils(a.gbp)}</small></>}</div>
           </div>
         ))}
       </div>
@@ -260,12 +271,12 @@ function SavingsPanel({ fin, hide }) {
                 <SavAmount value={x.amount} currency={x.currency} placeholder="Amount" label={x.label} onCommit={amount => patchItem(x.id, { amount })} />
               </div>
             )}
-            <div className="sav-gbp" data-hide={hide}>{x.gbp == null ? '' : '+' + savFmt(x.gbp)}</div>
+            <div className="sav-gbp" data-hide={hide}>{x.gbp == null ? '' : <>+{savFmt(x.gbp)}<small>{ils(x.gbp)}</small></>}</div>
           </div>
         ))}
       </div>
 
-      <h3 className="sav-h">What if we take out</h3>
+      <h3 className="sav-h">What if we take out{trying > 0 && <small data-hide={hide}> {savFmt(trying)} = {ils(trying)}</small>}</h3>
       <div className="sav-try">
         <input type="range" min="0" max={trialMax} step="500" value={trying} aria-label="Amount to try taking out"
           onChange={e => setTrial(Number(e.target.value))} />
