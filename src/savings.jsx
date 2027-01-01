@@ -132,6 +132,7 @@ function SavingsPanel({ fin, hide }) {
   const [rates, setRates] = React.useState(savCachedRates);
   const [rateError, setRateError] = React.useState(false);
   const [trial, setTrial] = React.useState(0);
+  const [open, setOpen] = React.useState(false); // starts minimized on every visit
 
   const refreshRates = React.useCallback(() => {
     savFetchRates().then(r => { if (r) setRates(r); setRateError(!r); });
@@ -204,18 +205,24 @@ function SavingsPanel({ fin, hide }) {
   }
 
   return (
-    <section className="sav card">
-      <div className="sav-top">
-        <div>
-          <div className="block-label">Savings today</div>
-          <div className="sav-big" data-hide={hide}>{savFmt(today)}</div>
-        </div>
-        <div className="sav-left">
-          <div className="block-label">{incoming > 0 ? 'With expected money, after plans' : 'After plans'}</div>
-          <div className={`sav-mid ${left < 0 ? 'neg' : ''}`} data-hide={hide}>{savFmt(left)}</div>
-        </div>
-      </div>
+    <section className={`sav card ${open ? '' : 'closed'}`}>
+      <button type="button" className="sav-top" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span>
+          <span className="block-label">Savings today</span>
+          <span className="sav-big" data-hide={hide}>{savFmt(today)}</span>
+        </span>
+        {open && (
+          <span className="sav-left">
+            <span className="block-label">{incoming > 0 ? 'With expected money, after plans' : 'After plans'}</span>
+            <span className={`sav-mid ${left < 0 ? 'neg' : ''}`} data-hide={hide}>{savFmt(left)}</span>
+          </span>
+        )}
+        <span className="sav-chev" aria-hidden="true">{open ? '▲' : '▼'}</span>
+      </button>
 
+      {missing.length > 0 && <div className="fin-problems">Not in the total, couldn't find in the sheet: {missing.join(', ')}</div>}
+
+      {open && <>
       <div className="sav-bar" role="img" aria-label="Savings by account, expected money and planned spending">
         {accounts.map(a => a.gbp > 0 && <i key={a.id} style={{ width: width(a.gbp), background: a.color }} />)}
         {expected.map(x => x.on && x.gbp > 0 && <i key={x.id} className="exp" style={{ width: width(x.gbp) }} />)}
@@ -225,8 +232,6 @@ function SavingsPanel({ fin, hide }) {
         <span><i className="exp" />Expected</span>
         <span><i className="out" />Taken out</span>
       </div>
-
-      {missing.length > 0 && <div className="fin-problems">Not in the total, couldn't find in the sheet: {missing.join(', ')}</div>}
 
       <div className="sav-rows">
         {accounts.map(a => (
@@ -285,6 +290,7 @@ function SavingsPanel({ fin, hide }) {
         {rateError && ' · couldn\'t refresh, using the last saved rate'}
         <br />Balances are as last entered in the sheet · synced {fin.updated}
       </div>
+      </>}
     </section>
   );
 }

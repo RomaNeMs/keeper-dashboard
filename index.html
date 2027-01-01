@@ -1243,6 +1243,15 @@ body {
   .sav-row.vacation .sav-two { grid-column: 2 / -1; grid-row: 2; }
 }
 
+button.sav-top { position: relative; width: 100%; padding: 0 28px 0 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.sav-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 6px; }
+.sav-big, .sav-mid { display: block; }
+.sav-chev { position: absolute; right: 2px; top: 2px; font-size: 11px; color: var(--muted); }
+.sav.closed .sav-big { font-size: 28px; letter-spacing: -0.9px; }
+.sav.closed .sav-chev { top: 50%; transform: translateY(-50%); }
+@media (max-width: 680px) { button.sav-top { flex-direction: column; } }
+.sav.closed button.sav-top::after { content: ''; position: absolute; inset: -18px; }
+
 
 /* ── Passcode gate (covers the app until the API URL is unlocked) ── */
 #gate {
@@ -1310,7 +1319,7 @@ const __GATE_LS = 'studio.exec.url';
 // fetch the live page uncached; if its build id differs from ours, reload
 // via a unique URL (bypasses every cache). One attempt per build id per
 // session, so a stale CDN can never cause a reload loop.
-const __BUILD = 'da225e98f1';
+const __BUILD = '8e06e3b456';
 (function () {
   if (window.top !== window.self) return;
   async function check() {
@@ -5333,6 +5342,7 @@ function SavingsPanel({ fin, hide }) {
   const [rates, setRates] = React.useState(savCachedRates);
   const [rateError, setRateError] = React.useState(false);
   const [trial, setTrial] = React.useState(0);
+  const [open, setOpen] = React.useState(false); // starts minimized on every visit
 
   const refreshRates = React.useCallback(() => {
     savFetchRates().then(r => { if (r) setRates(r); setRateError(!r); });
@@ -5405,18 +5415,24 @@ function SavingsPanel({ fin, hide }) {
   }
 
   return (
-    <section className="sav card">
-      <div className="sav-top">
-        <div>
-          <div className="block-label">Savings today</div>
-          <div className="sav-big" data-hide={hide}>{savFmt(today)}</div>
-        </div>
-        <div className="sav-left">
-          <div className="block-label">{incoming > 0 ? 'With expected money, after plans' : 'After plans'}</div>
-          <div className={`sav-mid ${left < 0 ? 'neg' : ''}`} data-hide={hide}>{savFmt(left)}</div>
-        </div>
-      </div>
+    <section className={`sav card ${open ? '' : 'closed'}`}>
+      <button type="button" className="sav-top" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span>
+          <span className="block-label">Savings today</span>
+          <span className="sav-big" data-hide={hide}>{savFmt(today)}</span>
+        </span>
+        {open && (
+          <span className="sav-left">
+            <span className="block-label">{incoming > 0 ? 'With expected money, after plans' : 'After plans'}</span>
+            <span className={`sav-mid ${left < 0 ? 'neg' : ''}`} data-hide={hide}>{savFmt(left)}</span>
+          </span>
+        )}
+        <span className="sav-chev" aria-hidden="true">{open ? '▲' : '▼'}</span>
+      </button>
 
+      {missing.length > 0 && <div className="fin-problems">Not in the total, couldn't find in the sheet: {missing.join(', ')}</div>}
+
+      {open && <>
       <div className="sav-bar" role="img" aria-label="Savings by account, expected money and planned spending">
         {accounts.map(a => a.gbp > 0 && <i key={a.id} style={{ width: width(a.gbp), background: a.color }} />)}
         {expected.map(x => x.on && x.gbp > 0 && <i key={x.id} className="exp" style={{ width: width(x.gbp) }} />)}
@@ -5426,8 +5442,6 @@ function SavingsPanel({ fin, hide }) {
         <span><i className="exp" />Expected</span>
         <span><i className="out" />Taken out</span>
       </div>
-
-      {missing.length > 0 && <div className="fin-problems">Not in the total, couldn't find in the sheet: {missing.join(', ')}</div>}
 
       <div className="sav-rows">
         {accounts.map(a => (
@@ -5486,6 +5500,7 @@ function SavingsPanel({ fin, hide }) {
         {rateError && ' · couldn\'t refresh, using the last saved rate'}
         <br />Balances are as last entered in the sheet · synced {fin.updated}
       </div>
+      </>}
     </section>
   );
 }
