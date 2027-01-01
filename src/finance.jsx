@@ -98,13 +98,14 @@ function Finance() {
     setEditingRate(false);
   }
 
-  function syncFromSheet() {
+  // quiet: background refresh, keeps the current figures on screen meanwhile
+  function syncFromSheet(quiet) {
     if (!window.IS_SYNC) {
       setSyncStatus('error');
       setTimeout(() => setSyncStatus('idle'), 2000);
       return;
     }
-    setSyncStatus('loading');
+    if (quiet !== true) setSyncStatus('loading');
     apiFetch('getFinanceData')
       .then(json => {
         const data = json && json !== 'null' ? JSON.parse(json) : null;
@@ -117,8 +118,13 @@ function Finance() {
   }
 
   // Auto-sync on first load when the API is unlocked
+  // and again whenever the app comes back to the foreground
   React.useEffect(() => {
-    if (window.IS_SYNC) syncFromSheet();
+    if (!window.IS_SYNC) return;
+    syncFromSheet();
+    const onVisible = () => { if (!document.hidden) syncFromSheet(true); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   const FIN = React.useMemo(() => resolveFinance(finData, rate), [finData, rate]);
@@ -197,6 +203,8 @@ function Finance() {
 
       {hasData && (
         <>
+        <SavingsPanel fin={FIN} hide={hide} />
+
         {/* Hero */}
         <div className="fin-hero">
           <div className="block" style={{ background: 'var(--ink)', color: 'var(--paper)', position: 'relative' }}>
