@@ -203,8 +203,6 @@ function Finance() {
 
       {hasData && (
         <>
-        <SavingsPanel fin={FIN} hide={hide} />
-
         {/* Hero */}
         <div className="fin-hero">
           <div className="block" style={{ background: 'var(--ink)', color: 'var(--paper)', position: 'relative' }}>
@@ -337,6 +335,8 @@ function Finance() {
             </div>
           </FinSection>
         )}
+
+        <SavingsPanel fin={FIN} hide={hide} />
         </>
       )}
     </div>

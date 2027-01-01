@@ -1310,7 +1310,7 @@ const __GATE_LS = 'studio.exec.url';
 // fetch the live page uncached; if its build id differs from ours, reload
 // via a unique URL (bypasses every cache). One attempt per build id per
 // session, so a stale CDN can never cause a reload loop.
-const __BUILD = '40669d5765';
+const __BUILD = 'da225e98f1';
 (function () {
   if (window.top !== window.self) return;
   async function check() {
@@ -5700,8 +5700,6 @@ function Finance() {
 
       {hasData && (
         <>
-        <SavingsPanel fin={FIN} hide={hide} />
-
         {/* Hero */}
         <div className="fin-hero">
           <div className="block" style={{ background: 'var(--ink)', color: 'var(--paper)', position: 'relative' }}>
@@ -5834,6 +5832,8 @@ function Finance() {
             </div>
           </FinSection>
         )}
+
+        <SavingsPanel fin={FIN} hide={hide} />
         </>
       )}
     </div>
